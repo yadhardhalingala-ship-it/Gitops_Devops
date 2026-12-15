@@ -1,0 +1,123 @@
+---
+
+- name: Collect Pod information
+  hosts: localhost
+  gather_facts: false
+  connection: local
+
+
+  vars: 
+    pod_name: ""
+    namespace: ""
+
+  tasks:
+    - name: Validate Incidents inputs
+      assert:
+        that:
+          - pod_name is  defined
+          - pod_name | trim |length > 0
+          - namespace is defined
+          - namespace | trim | length > 0
+        fail_msg: "Pod name or namespace is missed from incident_data"
+        
+    - name: Get Memory Usage
+      command: kubectl top pod {{pod_name}} -n {{namespace}}
+      register: pod_status
+      changed_when: false
+      failed_when: false
+
+    - name: Get specified pod Memory Usage
+      command: kubectl describe pod {{pod_name}} -n {{namespace}}
+      register: pod_details
+      changed_when: false
+      failed_when: false
+
+    - name: Get recent namespace events
+      command: kubectl get events -n {{namespace}} --sort-by=lastTimestamp
+      register: namespace_events
+      changed_when: false
+      failed_when: false
+
+    - name: Get Pod restart count
+      command: kubectl get pod {{pod_name}} -n {{namespace}}
+      register: pod_restart_count
+      changed_when: false
+      failed_when: false
+
+    - name: Get  pod logs
+      command: kubectl logs {{pod_name}} -n {{namespace}} --previous
+      register: pod_logs
+      changed_when: false
+      failed_when: false
+
+    - name: Get node Memory Usage
+      command: kubectl top nodes
+      register: node_status
+      changed_when: false
+      failed_when: false
+    - name : Collect structured pod JSON
+      command:
+        argv:
+          - kubectl
+          - get
+          - pod
+          - "{{pod_name}}"
+          - -n
+          - "{{namespace}}"
+          - -o
+          - json
+      register: pod_json
+      changed_when: false
+      failed_when: false
+
+    - name: Build consolidated incident evidence
+      ansible.builtin.set_fact:
+        incident_evidence:
+          incident_type: "PodRestart"
+          pod_name: "{{ pod_name }}"
+          namespace: "{{ namespace }}"
+
+          diagnostics:
+
+            pod_metrics:
+              status: "{{ 'success' if pod_status.rc == 0 else 'failed' }}"
+              output: "{{ pod_status.stdout | default('') }}"
+              error: "{{ pod_status.stderr | default('') }}"
+
+            pod_details:
+              status: "{{ 'success' if pod_details.rc == 0 else 'failed' }}"
+              output: "{{ pod_details.stdout | default('') }}"
+              error: "{{ pod_details.stderr | default('') }}"
+
+            namespace_events:
+              status: "{{ 'success' if namespace_events.rc == 0 else 'failed' }}"
+              output: "{{ namespace_events.stdout | default('') }}"
+              error: "{{ namespace_events.stderr | default('') }}"
+
+            pod_restart_count:
+              status: "{{ 'success' if pod_restart_count.rc == 0 else 'failed' }}"
+              output: "{{ pod_restart_count.stdout | default('') }}"
+              error: "{{ pod_restart_count.stderr | default('') }}"
+
+            previous_logs:
+              status: "{{ 'success' if pod_logs.rc == 0 else 'failed' }}"
+              output: "{{ pod_logs.stdout | default('') }}"
+              error: "{{ pod_logs.stderr | default('') }}"
+
+            node_metrics:
+              status: "{{ 'success' if node_status.rc == 0 else 'failed' }}"
+              output: "{{ node_status.stdout | default('') }}"
+              error: "{{ node_status.stderr | default('') }}"
+
+          pod_json:
+            status: "{{ 'success' if pod_json.rc == 0 else 'failed' }}"
+            data: "{{ (pod_json.stdout  | from_json) if pod_json.rc == 0 else {} }}"
+            error: "{{ pod_json.stderr | default('') }}"
+
+    - name: Display consolidated JSON evidence
+      ansible.builtin.debug:
+        msg: "{{ incident_evidence | to_nice_json }}"
+    - name: save ansible data 
+      copy:
+        content: "{{incident_evidence | to_nice_json}}"
+        dest: "{{playbook_dir}}//pod_restart.json"

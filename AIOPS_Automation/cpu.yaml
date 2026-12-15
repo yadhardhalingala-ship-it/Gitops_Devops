@@ -1,0 +1,42 @@
+---
+
+- name: Collect CPU diagnostics
+  hosts: localhost
+  gather_facts: false
+  connection: local
+
+
+  vars: 
+    pod_name: "nginx-6984584f67-4t9pg"
+    namespace: "default"
+
+  tasks:
+    - name: Get Memory Usage
+      command: kubectl top pod {{pod_name}} -n {{namespace}}
+      register: pod_status
+      changed_when: false
+
+    - name: Get specified pod Memory Usage
+      command: kubectl describe pod {{pod_name}} -n {{namespace}}
+      register: pod_details
+      changed_when: false
+
+    - name: Get recent namespace events
+      command: kubectl get events -n {{namespace}} --sort-by=lastTimestamp
+      register: namespace_events
+      changed_when: false
+    
+    - name: Get node Memory Usage
+      command: kubectl top nodes
+      register: node_status
+      changed_when: false
+
+    - name: Display Memory diagnostics
+      debug:  
+        msg:  
+          - "{{pod_status.stdout}}"
+          - "{{pod_details.stdout}}"
+          - "{{namespace_events.stdout}}"
+          - "{{node_status.stdout}}"
+
+

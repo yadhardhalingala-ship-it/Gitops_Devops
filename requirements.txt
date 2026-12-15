@@ -1,0 +1,9 @@
+
+Flask
+Flask-CORS
+Flask-SQLAlchemy
+Flask-Migrate
+psycopg[binary]
+python-dotenv
+requests
+gunicorn

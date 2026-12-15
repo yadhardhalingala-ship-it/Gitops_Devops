@@ -1,4 +1,3 @@
-
 /* =========================================================
    AIOPS NEXUS — FRONTEND APPLICATION
    Live integration: Kubernetes via Flask API
@@ -40,13 +39,15 @@
     };
 
     let observabilityMetricsLoaded = false;
-
     let observabilityMetricsLoading = false;
-    let observabilityMetricsLoaded = false;
     let observabilityMetricsError = null;
+    let observabilitySectionErrors = {};
 
     let obsCpuChartInstance = null;
     let obsMemoryChartInstance = null;
+    let obsPodChartInstance = null;
+    let obsNodeChartInstance = null;
+    let obsRestartChartInstance = null;
     let observabilityRefreshTimer = null;
     const activity = M.activity || [];
     const playbooks = M.pbs || [];
@@ -181,6 +182,9 @@
 
     obsCpuChartInstance = null;
     obsMemoryChartInstance = null;
+    obsPodChartInstance = null;
+    obsNodeChartInstance = null;
+    obsRestartChartInstance = null;
 }
  function createChart(id, config) {
 
@@ -264,9 +268,10 @@ if (!response.ok || !data.success) {
 
         }
     }
-    
 
-    
+
+
+
 async function loadIncidents() {
 
     if (incidentsLoading) return;
@@ -321,305 +326,400 @@ async function loadIncidents() {
 }
 
 // =====================================================
-// OBSERVABILITY — PROMETHEUS INTEGRATION
+// OBSERVABILITY — PROMETHEUS, ALERTMANAGER AND LOKI
 // =====================================================
 
+const OBSERVABILITY_REFRESH_INTERVAL = 60000;
 
 async function loadObservabilityMetrics(force = false) {
-
     if (observabilityMetricsLoading) return;
-
     if (observabilityMetricsLoaded && !force) return;
 
     observabilityMetricsLoading = true;
     observabilityMetricsError = null;
+    updateObservabilityStatus("Loading observability data...");
 
-    updateObservabilityStatus("Loading observability metrics...");
+    const refreshButton = $("obs-refresh");
+    if (refreshButton) {
+        refreshButton.disabled = true;
+        refreshButton.textContent = "Refreshing...";
+    }
 
     try {
-
-        const response = await fetch(
-            "/api/observability",
-            {
-                method: "GET",
-                headers: {
-                    "Accept": "application/json"
-                },
-                cache: "no-store"
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-            throw new Error(
-                data.error || "Observability API failed"
-            );
-        }
-
-        // Backend observability response
-        const result = data.data || {};
-
-        // CPU and Memory
-        observabilityMetrics.cpu =
-            result.cpu?.data || [];
-
-        observabilityMetrics.memory =
-            result.memory?.data || [];
-
-        // Kubernetes health
-        observabilityMetrics.pods =
-            result.pods?.data || {};
-
-        observabilityMetrics.nodes =
-            result.nodes?.data || {};
-
-        // Container restart history
-        observabilityMetrics.restarts =
-            result.restarts?.data || [];
-
-        // Alertmanager alerts
-        observabilityMetrics.alerts =
-            result.alerts?.data || [];
-
-        // Loki infrastructure logs
-        observabilityMetrics.logs =
-            result.logs?.data || [];
-
-        // Prometheus, Alertmanager, Grafana and Loki
-        observabilityMetrics.integrations =
-            result.integrations || [];
-
-        observabilityMetricsLoaded = true;
-
-        console.log("Observability data loaded:", observabilityMetrics);
-
-        // Show individual collector errors in console
-        Object.entries(result).forEach(([name, section]) => {
-
-            if (section && section.success === false) {
-                console.error(
-                    `${name} collector failed:`,
-                    section.error
-                );
-            }
-
+        const response = await fetch("/api/observability", {
+            method: "GET",
+            headers: { "Accept": "application/json" },
+            cache: "no-store"
         });
 
-        if (currentPage === "observability") {
-            renderObservabilityCharts();
+        let payload;
+        try {
+            payload = await response.json();
+        } catch (_) {
+            throw new Error(`Observability API returned a non-JSON response (HTTP ${response.status}).`);
         }
 
+        if (!response.ok || !payload?.success) {
+            throw new Error(payload?.error || `Observability API failed (HTTP ${response.status}).`);
+        }
+
+        const result = payload.data || {};
+        const sectionNames = ["cpu", "memory", "pods", "nodes", "restarts", "alerts", "logs"];
+        observabilitySectionErrors = {};
+
+        sectionNames.forEach(name => {
+            const section = result[name];
+            if (section?.success === false) {
+                observabilitySectionErrors[name] = section.error || "Collector failed";
+            }
+        });
+
+        // Keep the backend's section data shapes intact.
+        observabilityMetrics.cpu = Array.isArray(result.cpu?.data) ? result.cpu.data : [];
+        observabilityMetrics.memory = Array.isArray(result.memory?.data) ? result.memory.data : [];
+        observabilityMetrics.pods = result.pods?.data && typeof result.pods.data === "object" ? result.pods.data : {};
+        observabilityMetrics.nodes = result.nodes?.data && typeof result.nodes.data === "object" ? result.nodes.data : {};
+        observabilityMetrics.restarts = Array.isArray(result.restarts?.data) ? result.restarts.data : [];
+        observabilityMetrics.alerts = Array.isArray(result.alerts?.data) ? result.alerts.data : [];
+        observabilityMetrics.logs = Array.isArray(result.logs?.data) ? result.logs.data : [];
+        observabilityMetrics.integrations = Array.isArray(result.integrations) ? result.integrations : [];
+
+        observabilityMetricsLoaded = true;
+        console.log("Observability data loaded:", observabilityMetrics);
+
+        if (currentPage === "observability") {
+            renderObservabilityContent();
+        }
     } catch (error) {
-
-        observabilityMetricsError = error.message;
-
-        console.error(
-            "Observability metrics error:",
-            error
-        );
-
+        observabilityMetricsError = error.message || "Unable to load observability data.";
+        console.error("Observability metrics error:", error);
         updateObservabilityStatus();
-
     } finally {
-
         observabilityMetricsLoading = false;
+        const button = $("obs-refresh");
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Refresh Metrics";
+        }
+        if (currentPage === "observability") updateObservabilityStatus();
     }
 }
 
-
-       
-
-
-// Convert Prometheus response into Chart.js datasets
-
 function convertPrometheusSeries(seriesList) {
-
     if (!Array.isArray(seriesList) || !seriesList.length) {
-        return {
-            labels: [],
-            datasets: []
-        };
+        return { labels: [], datasets: [] };
     }
 
-    const firstSeries = seriesList.find(
-        series => Array.isArray(series.values) &&
-                  series.values.length > 0
+    // Align all series against the union of timestamps. Prometheus series may
+    // have missing samples or different timestamp grids.
+    const timestamps = [...new Set(seriesList.flatMap(series =>
+        (Array.isArray(series.values) ? series.values : [])
+            .map(point => Number(point?.[0]))
+            .filter(Number.isFinite)
+    ))].sort((a, b) => a - b);
+
+    if (!timestamps.length) return { labels: [], datasets: [] };
+
+    const labels = timestamps.map(timestamp =>
+        new Date(timestamp * 1000).toLocaleTimeString()
     );
 
-    if (!firstSeries) {
-        return {
-            labels: [],
-            datasets: []
-        };
-    }
-
-    const labels = firstSeries.values.map(point => {
-
-        return new Date(
-            Number(point[0]) * 1000
-        ).toLocaleTimeString();
-
-    });
-
     const datasets = seriesList.map((series, index) => {
-
         const metric = series.metric || {};
+        const valueByTimestamp = new Map(
+            (Array.isArray(series.values) ? series.values : []).map(point => [
+                Number(point?.[0]),
+                Number(point?.[1])
+            ])
+        );
+
+        const identity = metric.pod
+            ? `${metric.namespace || "default"}/${metric.pod}`
+            : metric.instance || metric.node || `Series ${index + 1}`;
 
         return {
-            label:
-                metric.node ||
-                metric.instance ||
-                `Series ${index + 1}`,
-
-            data: (series.values || []).map(
-                point => Number(point[1])
-            ),
-
-            borderColor: index === 0 ? "#4778e8" : "#35b7a0",
-            backgroundColor: "transparent",
-
+            label: identity,
+            data: timestamps.map(timestamp => {
+                const value = valueByTimestamp.get(timestamp);
+                return Number.isFinite(value) ? value : null;
+            }),
             borderWidth: 2,
-            tension: 0.3,
-            pointRadius: 2,
+            tension: 0.25,
+            pointRadius: 1,
+            spanGaps: false,
             fill: false
         };
-
     });
 
+    return { labels, datasets };
+}
+
+function updateOrCreateObservabilityChart(instance, canvasId, config) {
+    if (instance && !instance.destroyed) {
+        instance.data = config.data;
+        instance.options = config.options;
+        instance.update();
+        return instance;
+    }
+    return createChart(canvasId, config);
+}
+
+function observabilityLineConfig(data, label, max = undefined) {
     return {
-        labels,
-        datasets
+        type: "line",
+        data,
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: { legend: { display: data.datasets.length > 1 } },
+            scales: {
+                x: { ticks: { maxTicksLimit: 10 } },
+                y: {
+                    beginAtZero: true,
+                    ...(max !== undefined ? { max } : {}),
+                    title: { display: true, text: label }
+                }
+            }
+        }
     };
 }
 
+function setObservabilityChartState(canvasId, emptyId, hasData, message) {
+    const canvas = $(canvasId);
+    const empty = $(emptyId);
 
-// Render CPU and memory charts
+    if (canvas) canvas.style.display = hasData ? "block" : "none";
+    if (empty) {
+        empty.textContent = hasData ? "" : message;
+        empty.style.display = hasData ? "none" : "block";
+    }
+}
 
 function renderObservabilityCharts() {
+    const cpu = convertPrometheusSeries(observabilityMetrics.cpu);
 
-    const cpu = convertPrometheusSeries(
-        observabilityMetrics.cpu
+
+        const memory = convertPrometheusSeries(observabilityMetrics.memory);
+    const restarts = convertPrometheusSeries(observabilityMetrics.restarts);
+
+    const cpuAvailable = cpu.labels.length > 0 && !observabilitySectionErrors.cpu;
+    setObservabilityChartState(
+        "obsCpuChart", "obsCpuEmpty", cpuAvailable,
+        observabilitySectionErrors.cpu || "CPU history is not available."
     );
-
-    const memory = convertPrometheusSeries(
-        observabilityMetrics.memory
-    );
-
-    if (!cpu.labels.length || !memory.labels.length) {
-        updateObservabilityStatus(
-            "Prometheus returned no historical metrics."
+    if (cpuAvailable) {
+        obsCpuChartInstance = updateOrCreateObservabilityChart(
+            obsCpuChartInstance,
+            "obsCpuChart",
+            observabilityLineConfig(cpu, "CPU utilization (%)", 100)
         );
+    }
+
+    const memoryAvailable = memory.labels.length > 0 && !observabilitySectionErrors.memory;
+    setObservabilityChartState(
+        "obsMemoryChart", "obsMemoryEmpty", memoryAvailable,
+        observabilitySectionErrors.memory || "Memory history is not available."
+    );
+    if (memoryAvailable) {
+        obsMemoryChartInstance = updateOrCreateObservabilityChart(
+            obsMemoryChartInstance,
+            "obsMemoryChart",
+            observabilityLineConfig(memory, "Memory utilization (%)", 100)
+        );
+    }
+
+    const podEntries = Object.entries(observabilityMetrics.pods || {})
+        .filter(([, value]) => Number.isFinite(Number(value)));
+    const podsAvailable = podEntries.length > 0 && !observabilitySectionErrors.pods;
+    setObservabilityChartState(
+        "obsPodChart", "obsPodEmpty", podsAvailable,
+        observabilitySectionErrors.pods || "Pod phase metrics are not available."
+    );
+    if (podsAvailable) {
+        obsPodChartInstance = updateOrCreateObservabilityChart(
+            obsPodChartInstance,
+            "obsPodChart",
+            observabilityDoughnutConfig(podEntries, "Pods")
+        );
+    }
+
+    const nodeEntries = Object.entries(observabilityMetrics.nodes || {})
+        .filter(([, value]) => Number.isFinite(Number(value)));
+    const nodesAvailable = nodeEntries.length > 0 && !observabilitySectionErrors.nodes;
+    setObservabilityChartState(
+        "obsNodeChart", "obsNodeEmpty", nodesAvailable,
+        observabilitySectionErrors.nodes || "Node readiness metrics are not available."
+    );
+    if (nodesAvailable) {
+        obsNodeChartInstance = updateOrCreateObservabilityChart(
+            obsNodeChartInstance,
+            "obsNodeChart",
+            observabilityDoughnutConfig(nodeEntries, "Nodes")
+        );
+    }
+
+    const restartsAvailable = restarts.labels.length > 0 && !observabilitySectionErrors.restarts;
+    setObservabilityChartState(
+        "obsRestartChart", "obsRestartEmpty", restartsAvailable,
+        observabilitySectionErrors.restarts || "Restart history is not available."
+    );
+    if (restartsAvailable) {
+        obsRestartChartInstance = updateOrCreateObservabilityChart(
+            obsRestartChartInstance,
+            "obsRestartChart",
+            observabilityLineConfig(restarts, "Container restarts (increase over 5m)")
+        );
+    }
+
+    renderObservabilityAlerts();
+    renderObservabilityLogs();
+    renderObservabilityIntegrations();
+    updateObservabilityStatus();
+}
+
+function observabilityDoughnutConfig(entries, label) {
+    return {
+        type: "doughnut",
+        data: {
+            labels: entries.map(([name]) => name),
+            datasets: [{
+                label,
+                data: entries.map(([, value]) => Number(value)),
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: "bottom" } }
+        }
+    };
+}
+
+function showObservabilityEmpty(id, message) {
+    const element = $(id);
+    if (element) {
+        element.textContent = message;
+        element.style.display = "block";
+    }
+}
+
+function formatObservabilityTimestamp(value) {
+    if (value === null || value === undefined || value === "") return "—";
+    const numeric = Number(value);
+    const date = Number.isFinite(numeric)
+        ? new Date(numeric > 1e15 ? numeric / 1e6 : numeric > 1e12 ? numeric : numeric * 1000)
+        : new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+}
+
+function renderObservabilityAlerts() {
+    const container = $("obs-alerts");
+    if (!container) return;
+
+    const rows = observabilityMetrics.alerts.map(alert => `
+        <tr>
+            <td>${escapeHTML(alert.alert || "Unknown")}</td>
+            <td>${pill(alert.state || "unknown")}</td>
+            <td>${pill(alert.severity || "unknown")}</td>
+            <td>${escapeHTML(alert.resource || "Unknown")}</td>
+            <td>${escapeHTML(alert.description || "—")}</td>
+            <td>${escapeHTML(formatObservabilityTimestamp(alert.starts_at))}</td>
+        </tr>
+    `);
+
+    container.innerHTML = observabilitySectionErrors.alerts
+        ? `<p class="muted">Alertmanager unavailable: ${escapeHTML(observabilitySectionErrors.alerts)}</p>`
+        : table(["Alert", "State", "Severity", "Resource", "Description", "Started"], rows);
+}
+
+function renderObservabilityLogs() {
+    const container = $("obs-logs");
+    if (!container) return;
+
+    if (observabilitySectionErrors.logs) {
+        container.innerHTML = `<p class="muted">Loki unavailable: ${escapeHTML(observabilitySectionErrors.logs)}</p>`;
         return;
     }
 
-    const cpuConfig = {
-        type: "line",
+    const rows = observabilityMetrics.logs.map(log => `
+        <tr>
+            <td>${escapeHTML(formatObservabilityTimestamp(log.timestamp))}</td>
+            <td>${pill(log.level || "INFO")}</td>
+            <td>${escapeHTML(log.namespace || "Unknown")}</td>
+            <td>${escapeHTML(log.pod || "Unknown")}</td>
+            <td style="white-space:pre-wrap;word-break:break-word">${escapeHTML(log.message || "")}</td>
+        </tr>
+    `);
 
-        data: cpu,
-
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-
-            plugins: {
-                legend: {
-                    display: true
-                }
-            },
-
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    max: 100,
-                    title: {
-                        display: true,
-                        text: "CPU Utilization (%)"
-                    }
-                }
-            }
-        }
-    };
-
-    const memoryConfig = {
-        type: "line",
-
-        data: memory,
-
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-
-            plugins: {
-                legend: {
-                    display: true
-                }
-            },
-
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    max: 100,
-                    title: {
-                        display: true,
-                        text: "Memory Utilization (%)"
-                    }
-                }
-            }
-        }
-    };
-
-    if (obsCpuChartInstance) {
-
-        obsCpuChartInstance.data = cpu;
-        obsCpuChartInstance.update();
-
-    } else {
-
-        obsCpuChartInstance = createChart(
-            "obsCpuChart",
-            cpuConfig
-        );
-    }
-
-    if (obsMemoryChartInstance) {
-
-        obsMemoryChartInstance.data = memory;
-        obsMemoryChartInstance.update();
-
-    } else {
-
-        obsMemoryChartInstance = createChart(
-            "obsMemoryChart",
-            memoryConfig
-        );
-    }
-
-    updateObservabilityStatus(
-        "Connected to Prometheus · Historical metrics loaded"
-    );
+    container.innerHTML = table(["Timestamp", "Level", "Namespace", "Pod", "Message"], rows);
 }
 
+function renderObservabilityIntegrations() {
+    const container = $("obs-integrations");
+    if (!container) return;
 
-// Update connection status
+    const rows = observabilityMetrics.integrations.map(item => `
+        <tr>
+            <td>${escapeHTML(item.name || "Unknown")}</td>
+            <td>${pill(item.status || (item.connected ? "Connected" : "Disconnected"))}</td>
+            <td>${item.connected ? "Available" : escapeHTML(item.error || "Not reachable")}</td>
+        </tr>
+    `);
+
+    container.innerHTML = table(["Integration", "Status", "Details"], rows);
+}
+
+function renderObservabilityContent() {
+    renderObservabilityCharts();
+}
 
 function updateObservabilityStatus(message) {
-
     const element = $("obs-metrics-status");
-
     if (!element) return;
 
-    element.textContent =
-        message ||
-        (
-            observabilityMetricsError
-                ? `Prometheus error: ${observabilityMetricsError}`
-                : observabilityMetricsLoading
-                    ? "Loading Prometheus metrics..."
-                    : "Waiting for Prometheus metrics"
-        );
+    if (message) {
+        element.textContent = message;
+        return;
+    }
+
+    if (observabilityMetricsLoading) {
+        element.textContent = "Loading Prometheus, Alertmanager and Loki data...";
+        return;
+    }
+
+    if (observabilityMetricsError) {
+        element.textContent = `Observability API error: ${observabilityMetricsError}`;
+        return;
+    }
+
+    const failed = Object.keys(observabilitySectionErrors);
+    if (failed.length) {
+        element.textContent = `Observability loaded with partial failures: ${failed.join(", ")}. Check individual sections below.`;
+        return;
+    }
+
+    const connected = observabilityMetrics.integrations.filter(item => item.connected).length;
+    const total = observabilityMetrics.integrations.length;
+    element.textContent = `Observability data loaded · ${connected}/${total} integrations connected`;
 }
 
+function startObservabilityAutoRefresh() {
+    if (observabilityRefreshTimer) return;
+    observabilityRefreshTimer = setInterval(() => {
+        if (currentPage === "observability" && !observabilityMetricsLoading) {
+            loadObservabilityMetrics(true);
+        }
+    }, OBSERVABILITY_REFRESH_INTERVAL);
+}
+
+function stopObservabilityAutoRefresh() {
+    if (observabilityRefreshTimer) {
+        clearInterval(observabilityRefreshTimer);
+        observabilityRefreshTimer = null;
+    }
+}
 
 
     // =====================================================
@@ -824,7 +924,7 @@ function updateObservabilityStatus(message) {
         `;
     }
 
-   
+
 function kpi(title, value, description, icon) {
 
     const displayValue =
@@ -900,6 +1000,7 @@ function kpi(title, value, description, icon) {
 
         createChart("memoryChart", {
             type: "bar",
+                        type: "bar",
             data: {
                 labels: metricPods.map(p =>
                     String(p.n || "Pod").split("-")[0]
@@ -1051,7 +1152,7 @@ function kpi(title, value, description, icon) {
     // 8. INCIDENT MANAGEMENT
     // =====================================================
 
-    
+
 function incidentTable(list = incidents) {
 
     return table(
@@ -1087,7 +1188,7 @@ function incidentTable(list = incidents) {
 }
 
 
-   
+
 function incidentsPage() {
 
     return `
@@ -1296,7 +1397,7 @@ function awsPage() {
         <br>
 
 
-        
+
 <!-- INFRASTRUCTURE HEALTH -->
 
 <div class="page-title">
@@ -1398,8 +1499,7 @@ async function loadAwsOverview() {
         // =================================
 
         const ec2 = services.ec2;
-
-        const ec2Card = document.getElementById("aws-ec2-card");
+                const ec2Card = document.getElementById("aws-ec2-card");
 
         if (ec2Card) {
 
@@ -1648,86 +1748,68 @@ function observabilityPage() {
         <div class="page-title">
             <div>
                 <h2>Observability</h2>
-                <p>Infrastructure health, metrics and monitoring visibility.</p>
+                <p>Prometheus metrics, Kubernetes health, Alertmanager alerts and Loki logs.</p>
             </div>
-            <button onclick="loadObservabilityMetrics(true)">
-                Refresh Metrics
-            </button>
+            <button id="obs-refresh" type="button">Refresh Metrics</button>
         </div>
 
-        <p id="obs-metrics-status">Loading observability metrics...</p>
+        <p id="obs-metrics-status" aria-live="polite">Loading observability data...</p>
         <br>
 
-        <!-- RESOURCE METRICS -->
         <div class="grid-2">
             ${card("CPU Utilization", `
-                <div style="height:260px">
+                <div style="height:260px;position:relative">
                     <canvas id="obsCpuChart"></canvas>
+                    <p id="obsCpuEmpty" class="muted" style="display:none"></p>
                 </div>
             `)}
-
             ${card("Memory Utilization", `
-                <div style="height:260px">
+                <div style="height:260px;position:relative">
                     <canvas id="obsMemoryChart"></canvas>
+                    <p id="obsMemoryEmpty" class="muted" style="display:none"></p>
                 </div>
             `)}
         </div>
 
         <br>
 
-        <!-- KUBERNETES HEALTH -->
         <div class="grid-2">
             ${card("Pod Health Distribution", `
-                <div style="height:260px">
+                <div style="height:260px;position:relative">
                     <canvas id="obsPodChart"></canvas>
+                    <p id="obsPodEmpty" class="muted" style="display:none"></p>
                 </div>
             `)}
-
             ${card("Node Health Distribution", `
-                <div style="height:260px">
+                <div style="height:260px;position:relative">
                     <canvas id="obsNodeChart"></canvas>
+                    <p id="obsNodeEmpty" class="muted" style="display:none"></p>
                 </div>
             `)}
         </div>
 
         <br>
 
-        <!-- RESTART MONITORING -->
         ${card("Container Restart Trend", `
-            <div style="height:280px">
+            <div style="height:280px;position:relative">
                 <canvas id="obsRestartChart"></canvas>
+                <p id="obsRestartEmpty" class="muted" style="display:none"></p>
             </div>
         `)}
 
         <br>
 
-        <!-- ALERT OVERVIEW -->
-        ${card("Alert Overview", `
-            <div id="obs-alerts">
-                <p>Loading alerts...</p>
-            </div>
-        `)}
+        ${card("Alertmanager Alerts", `<div id="obs-alerts"><p>Loading alerts...</p></div>`)}
 
         <br>
 
-        <!-- LOG MONITORING -->
-        ${card("Recent Infrastructure Logs", `
-            <div id="obs-logs">
-                <p>Loading logs...</p>
-            </div>
-        `)}
+        ${card("Recent Loki Logs", `<div id="obs-logs"><p>Loading logs...</p></div>`)}
 
         <br>
 
-        <!-- INTEGRATION STATUS -->
-        ${card("Monitoring Integrations", `
-            <div id="obs-integrations">
-                <p>Checking connections...</p>
-            </div>
-        `)}
+        ${card("Monitoring Integrations", `<div id="obs-integrations"><p>Checking connections...</p></div>`)}
     `;
 }
-
 
 
     // =====================================================
@@ -1828,13 +1910,24 @@ function observabilityPage() {
             if (currentPage === "overview") {
                 overviewCharts();
             }
-          if (currentPage === "observability") {
-    if (observabilityMetricsLoaded) {
-        renderObservabilityCharts();
-    } else {
-        loadObservabilityMetrics();
-    }
-}
+
+            // Observability refresh runs only while its page is visible.
+            if (currentPage === "observability") {
+                startObservabilityAutoRefresh();
+                if (observabilityMetricsLoaded) {
+                    renderObservabilityContent();
+                } else {
+                    loadObservabilityMetrics();
+                }
+            } else {
+                stopObservabilityAutoRefresh();
+            }
+
+            // Preserve the existing AWS page data loading.
+            if (currentPage === "aws") {
+                loadAwsOverview();
+                loadAwsHealthMetrics();
+            }
 
             attachPageEvents();
             refreshIcons();
@@ -1852,68 +1945,6 @@ function observabilityPage() {
             `;
         }
     }
-
- 
-function renderPage() {
-
-    if (!view) {
-        console.error("Dashboard container #view was not found.");
-        return;
-    }
-
-    destroyCharts();
-
-    const page = pages[currentPage] || overviewPage;
-
-    try {
-
-        view.innerHTML = page();
-
-        if (crumb) {
-            const name = currentPage.charAt(0).toUpperCase()
-                + currentPage.slice(1);
-
-            crumb.textContent = `Nexus Platform / ${name}`;
-        }
-
-        renderNavigation();
-
-        // OVERVIEW
-        if (currentPage === "overview") {
-            overviewCharts();
-        }
-
-        // OBSERVABILITY
-        if (currentPage === "observability") {
-            if (observabilityMetricsLoaded) {
-                renderObservabilityCharts();
-            } else {
-                loadObservabilityMetrics();
-            }
-        }
-
-        // AWS INFRASTRUCTURE
-        if (currentPage === "aws") {
-            loadAwsOverview();
-            loadAwsHealthMetrics();
-        }
-
-        attachPageEvents();
-        refreshIcons();
-
-    } catch (error) {
-
-        console.error("Page rendering failed:", error);
-
-        view.innerHTML = `
-            <div class="card">
-                <h2>Unable to render this page</h2>
-                <p>${escapeHTML(error.message)}</p>
-                <p>Open the browser console for details.</p>
-            </div>
-        `;
-    }
-}
 
 
     // =====================================================
@@ -1967,8 +1998,7 @@ function renderPage() {
             <p><b>Age:</b> ${escapeHTML(pod.age || "Not collected")}</p>
 
             <p><b>Last termination:</b> ${escapeHTML(pod.term || "Not collected")}</p>
-
-            <br>
+                        <br>
 
             <small>
                 ${kubernetesLoaded
@@ -1978,7 +2008,7 @@ function renderPage() {
         `);
     }
 
-    
+
 function showIncident(id) {
 
     const incident = incidents.find(i =>
@@ -2057,6 +2087,13 @@ function showIncident(id) {
     // =====================================================
 
     function attachPageEvents() {
+
+        const observabilityRefresh = $("obs-refresh");
+        if (observabilityRefresh) {
+            observabilityRefresh.addEventListener("click", () => {
+                loadObservabilityMetrics(true);
+            });
+        }
 
         view.querySelectorAll("[data-pod]").forEach(button => {
 

@@ -1,0 +1,1414 @@
+
+/* =====================================================
+   AIOPS NEXUS
+   LIGHT GLASSMORPHISM DESIGN SYSTEM
+===================================================== */
+
+
+/* =====================================================
+   1. DESIGN TOKENS
+===================================================== */
+
+:root {
+    --bg: #F4F7FC;
+    --bg2: #FFFFFF;
+
+    --glass: rgba(255, 255, 255, 0.72);
+    --glass-strong: rgba(255, 255, 255, 0.94);
+
+    --bd: rgba(148, 163, 184, 0.20);
+
+    --blue: #3B82F6;
+    --blue-dark: #2563EB;
+    --blue-light: #DBEAFE;
+
+    --cyan: #0891B2;
+    --vio: #8B5CF6;
+
+    --ok: #16A34A;
+    --warn: #D97706;
+    --bad: #DC2626;
+
+    --tx: #172554;
+    --tx2: #64748B;
+    --muted: #94A3B8;
+
+    --shadow:
+        0 8px 28px rgba(30, 64, 175, 0.07);
+
+    --shadow-hover:
+        0 12px 32px rgba(30, 64, 175, 0.12);
+
+    --radius: 16px;
+}
+
+
+/* =====================================================
+   2. RESET AND BASE
+===================================================== */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    min-height: 100vh;
+
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+
+    color: var(--tx);
+
+    background:
+        radial-gradient(
+            800px 450px at 5% 0%,
+            rgba(96, 165, 250, 0.15),
+            transparent
+        ),
+        radial-gradient(
+            700px 400px at 100% 10%,
+            rgba(167, 139, 250, 0.12),
+            transparent
+        ),
+        linear-gradient(
+            135deg,
+            #F8FAFF,
+            #EEF3FC
+        );
+
+    overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+b {
+    font-family: 'Manrope', sans-serif;
+}
+
+h1 {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.6px;
+}
+
+h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 14px;
+}
+
+h3 {
+    font-size: 14px;
+}
+
+small {
+    display: block;
+    font-size: 11px;
+    color: var(--tx2);
+}
+
+button,
+input,
+select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    color: var(--blue);
+    text-decoration: none;
+}
+
+
+/* =====================================================
+   3. SIDEBAR
+===================================================== */
+
+aside {
+    position: fixed;
+
+    inset: 0 auto 0 0;
+
+    width: 245px;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 18px;
+
+    padding: 22px 14px;
+
+    background: rgba(255, 255, 255, 0.78);
+
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+
+    border-right: 1px solid var(--bd);
+
+    box-shadow:
+        5px 0 25px rgba(30, 64, 175, 0.025);
+
+    z-index: 20;
+
+    transition: transform 0.25s ease;
+}
+
+
+/* Brand */
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    padding: 4px 5px;
+}
+
+.brand-icon {
+    width: 38px;
+    height: 38px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: linear-gradient(
+        135deg,
+        #3B82F6,
+        #8B5CF6
+    );
+
+    color: white;
+
+    border-radius: 12px;
+
+    box-shadow:
+        0 5px 15px rgba(59, 130, 246, 0.25);
+}
+
+.brand-icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.brand b {
+    display: block;
+    font-size: 17px;
+    color: var(--tx);
+}
+
+.brand small {
+    margin-top: 3px;
+}
+
+
+/* Workspace */
+
+.ws {
+    padding: 13px;
+
+    border: 1px solid var(--bd);
+    border-radius: 12px;
+
+    background: rgba(239, 246, 255, 0.75);
+
+    color: var(--tx);
+}
+
+.ws-label {
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+
+    margin-bottom: 9px;
+}
+
+.ws-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    font-weight: 700;
+    font-family: Manrope, sans-serif;
+    font-size: 13px;
+}
+
+.ws-name svg {
+    width: 16px;
+    color: var(--blue);
+}
+
+.ws small {
+    margin-top: 5px;
+}
+
+
+/* Navigation heading */
+
+.nav-heading {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+
+    color: var(--muted);
+
+    padding: 0 10px;
+}
+
+
+/* Navigation */
+
+nav {
+    display: flex;
+    flex-direction: column;
+
+    gap: 5px;
+
+    flex: 1;
+    min-height: 0;
+}
+
+nav a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 11px 12px;
+
+    border-radius: 10px;
+
+    color: var(--tx2);
+
+    font-size: 13px;
+    font-weight: 500;
+
+    text-decoration: none;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease;
+}
+
+nav a svg {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+}
+
+nav a:hover {
+    color: var(--blue-dark);
+    background: #EFF6FF;
+
+    transform: translateX(2px);
+}
+
+nav a.on {
+    background: linear-gradient(
+        100deg,
+        #DBEAFE,
+        #EFF6FF
+    );
+
+    color: #1D4ED8;
+
+    border: 1px solid #BFDBFE;
+
+    font-weight: 700;
+}
+
+
+/* Sidebar footer */
+
+.foot {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.user-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 10px 5px 0;
+
+    border-top: 1px solid var(--bd);
+}
+
+.user-profile b {
+    display: block;
+    font-size: 12px;
+}
+
+.avatar {
+    width: 34px;
+    height: 34px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: #DBEAFE;
+    color: #1D4ED8;
+
+    font-weight: 700;
+    font-size: 12px;
+}
+
+
+/* =====================================================
+   4. HEADER
+===================================================== */
+
+main {
+    margin-left: 245px;
+    min-height: 100vh;
+}
+
+header {
+    position: sticky;
+    top: 0;
+
+    z-index: 10;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 18px;
+
+    padding: 15px 26px;
+
+    background: rgba(255, 255, 255, 0.75);
+
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+
+    border-bottom: 1px solid var(--bd);
+}
+
+.header-left,
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+#crumb {
+    color: var(--tx2);
+    font-size: 13px;
+}
+
+
+/* Search */
+
+.search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    width: 235px;
+
+    padding: 0 10px;
+
+    border: 1px solid var(--bd);
+    border-radius: 10px;
+
+    background: rgba(255, 255, 255, 0.85);
+}
+
+.search-box svg {
+    width: 16px;
+    color: var(--muted);
+}
+
+.search-box input {
+    width: 100%;
+    min-width: 0;
+
+    border: none;
+    outline: none;
+
+    background: transparent;
+
+    padding: 9px 0;
+
+    box-shadow: none !important;
+}
+
+.search-shortcut {
+    font-size: 11px;
+    color: var(--muted);
+
+    border: 1px solid var(--bd);
+    border-radius: 4px;
+
+    padding: 1px 5px;
+}
+
+
+/* Inputs and selects */
+
+input,
+select {
+    color: var(--tx);
+
+    background: rgba(255, 255, 255, 0.9);
+
+    border: 1px solid var(--bd);
+    border-radius: 9px;
+
+    padding: 9px 12px;
+
+    outline: none;
+
+    transition: 0.2s ease;
+}
+
+input::placeholder {
+    color: #94A3B8;
+}
+
+input:focus,
+select:focus {
+    border-color: var(--blue);
+
+    box-shadow:
+        0 0 0 3px rgba(59, 130, 246, 0.10);
+}
+
+
+/* Buttons */
+
+button {
+    color: var(--tx);
+
+    background: rgba(255, 255, 255, 0.9);
+
+    border: 1px solid var(--bd);
+    border-radius: 9px;
+
+    padding: 8px 11px;
+
+    transition: 0.2s ease;
+}
+
+button:hover {
+    border-color: #93C5FD;
+
+    color: var(--blue-dark);
+
+    background: #EFF6FF;
+}
+
+.icon-btn {
+    width: 37px;
+    height: 37px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    flex-shrink: 0;
+}
+
+.icon-btn svg {
+    width: 17px;
+    height: 17px;
+}
+
+#burger {
+    display: none;
+}
+
+
+/* Notifications */
+
+.notification-btn {
+    position: relative;
+}
+
+#bell em {
+    position: absolute;
+
+    top: 5px;
+    right: 6px;
+
+    width: 7px;
+    height: 7px;
+
+    border-radius: 50%;
+
+    background: var(--bad);
+}
+
+
+/* =====================================================
+   5. MAIN PAGE CONTENT
+===================================================== */
+
+#view {
+    padding: 28px;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 20px;
+}
+
+
+/* Glass cards */
+
+.card {
+    background: var(--glass);
+
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+
+    border: 1px solid rgba(255, 255, 255, 0.95);
+
+    border-radius: var(--radius);
+
+    padding: 19px;
+
+    box-shadow: var(--shadow);
+
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.card:hover {
+    box-shadow: var(--shadow-hover);
+}
+
+
+/* Grid layouts */
+
+.grid {
+    display: grid;
+    gap: 16px;
+}
+
+.g4 {
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(190px, 1fr)
+    );
+}
+
+.g2 {
+    grid-template-columns: 2fr 1fr;
+}
+
+
+/* =====================================================
+   6. KPI CARDS
+===================================================== */
+
+.kpi {
+    position: relative;
+    overflow: hidden;
+}
+
+.kpi b {
+    display: block;
+
+    font-size: 27px;
+
+    margin: 9px 0 5px;
+
+    color: var(--tx);
+}
+
+.kpi svg {
+    width: 19px;
+    height: 19px;
+
+    color: var(--blue);
+}
+
+.kpi small {
+    margin-bottom: 7px;
+}
+
+.up {
+    color: var(--ok);
+    font-size: 12px;
+}
+
+.dn {
+    color: var(--bad);
+    font-size: 12px;
+}
+
+
+/* =====================================================
+   7. STATUS BANNER
+===================================================== */
+
+.banner {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 18px;
+
+    border-left: 4px solid var(--ok);
+
+    background: rgba(240, 253, 244, 0.85);
+}
+
+.banner span {
+    font-size: 13px;
+}
+
+
+/* =====================================================
+   8. STATUS PILLS
+===================================================== */
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+
+    padding: 4px 10px;
+
+    border-radius: 20px;
+
+    font-size: 11px;
+    font-weight: 600;
+
+    border: 1px solid currentColor;
+}
+
+.ok {
+    color: var(--ok);
+}
+
+.warn {
+    color: var(--warn);
+}
+
+.bad {
+    color: var(--bad);
+}
+
+.info {
+    color: var(--blue);
+}
+
+.status-dot {
+    width: 6px;
+    height: 6px;
+
+    border-radius: 50%;
+
+    background: currentColor;
+}
+
+
+/* =====================================================
+   9. TABLES
+===================================================== */
+
+table {
+    width: 100%;
+
+    border-collapse: collapse;
+}
+
+th,
+td {
+    text-align: left;
+
+    padding: 12px 10px;
+
+    border-bottom: 1px solid #E8EDF5;
+
+    white-space: nowrap;
+}
+
+th {
+    color: var(--tx2);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    background: rgba(241, 245, 249, 0.65);
+}
+
+td {
+    color: #334155;
+    font-size: 13px;
+}
+
+tbody tr,
+tr[data-pod],
+tr[data-i] {
+    cursor: pointer;
+}
+
+tr[data-pod]:hover,
+tr[data-i]:hover {
+    background: #EFF6FF;
+}
+
+.scroll {
+    overflow-x: auto;
+}
+
+
+/* =====================================================
+   10. PROGRESS BARS
+===================================================== */
+
+.bar {
+    height: 6px;
+
+    background: #E2E8F0;
+
+    border-radius: 10px;
+
+    overflow: hidden;
+
+    margin-top: 5px;
+}
+
+.bar i {
+    display: block;
+
+    height: 100%;
+
+    background: linear-gradient(
+        90deg,
+        var(--blue),
+        var(--cyan)
+    );
+
+    border-radius: inherit;
+}
+
+
+/* =====================================================
+   11. TABS AND FILTERS
+===================================================== */
+
+.tabs {
+    display: flex;
+    flex-wrap: wrap;
+
+    gap: 7px;
+
+    margin-bottom: 12px;
+}
+
+.tabs button.on {
+    background: var(--blue-light);
+
+    border-color: #93C5FD;
+
+    color: #1D4ED8;
+}
+
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+
+    gap: 9px;
+
+    margin-bottom: 14px;
+}
+
+
+/* =====================================================
+   12. ACTIVITY
+===================================================== */
+
+.act {
+    display: flex;
+    align-items: flex-start;
+
+    gap: 12px;
+
+    padding: 11px 0;
+
+    border-bottom: 1px solid #E8EDF5;
+
+    color: #334155;
+    font-size: 13px;
+}
+
+.act time {
+    color: var(--tx2);
+
+    min-width: 55px;
+
+    font-size: 12px;
+}
+
+
+/* =====================================================
+   13. DETAIL DRAWER
+===================================================== */
+
+#drawer {
+    position: fixed;
+
+    top: 0;
+    right: 0;
+    bottom: 0;
+
+    width: min(490px, 100%);
+
+    background: rgba(255, 255, 255, 0.97);
+
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+
+    border-left: 1px solid var(--bd);
+
+    padding: 26px;
+
+    transform: translateX(100%);
+
+    transition: transform 0.3s ease;
+
+    z-index: 40;
+
+    overflow-y: auto;
+
+    box-shadow:
+        -10px 0 40px rgba(15, 23, 42, 0.08);
+}
+
+#drawer.open {
+    transform: translateX(0);
+}
+
+.drawer-close {
+    float: right;
+    margin-bottom: 15px;
+}
+
+
+/* =====================================================
+   14. INCIDENT TIMELINE
+===================================================== */
+
+.tl {
+    list-style: none;
+
+    padding: 0;
+
+    margin: 16px 0;
+}
+
+.tl li {
+    padding: 10px 12px 10px 24px;
+
+    border-left: 2px solid #CBD5E1;
+
+    position: relative;
+
+    cursor: pointer;
+
+    color: #334155;
+}
+
+.tl li:before {
+    content: "";
+
+    position: absolute;
+
+    left: -6px;
+    top: 14px;
+
+    width: 10px;
+    height: 10px;
+
+    border-radius: 50%;
+
+    background: var(--ok);
+}
+
+.tl li.pend:before {
+    background: var(--warn);
+}
+
+.tl li small {
+    display: none;
+    margin-top: 5px;
+}
+
+.tl li.open small {
+    display: block;
+}
+
+
+/* Key-value details */
+
+.kv {
+    display: grid;
+
+    grid-template-columns: 120px 1fr;
+
+    gap: 9px;
+
+    margin: 14px 0;
+}
+
+.kv span {
+    color: var(--tx2);
+}
+
+
+/* =====================================================
+   15. TOAST NOTIFICATION
+===================================================== */
+
+#toast {
+    position: fixed;
+
+    bottom: 22px;
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    background: #FFFFFF;
+
+    border: 1px solid #BFDBFE;
+
+    padding: 11px 18px;
+
+    border-radius: 10px;
+
+    box-shadow: var(--shadow);
+
+    color: var(--tx);
+
+    opacity: 0;
+
+    transition: opacity 0.2s ease;
+
+    pointer-events: none;
+
+    z-index: 60;
+}
+
+#toast.on {
+    opacity: 1;
+}
+
+
+/* =====================================================
+   16. NEXUS AI FLOATING BUTTON
+===================================================== */
+
+#fab {
+    position: fixed;
+
+    right: 24px;
+    bottom: 24px;
+
+    width: 55px;
+    height: 55px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: linear-gradient(
+        135deg,
+        #3B82F6,
+        #8B5CF6
+    );
+
+    color: white;
+
+    border: none;
+
+    box-shadow:
+        0 8px 25px rgba(59, 130, 246, 0.30);
+
+    z-index: 30;
+
+    padding: 0;
+}
+
+#fab svg {
+    width: 22px;
+    height: 22px;
+}
+
+#fab:hover {
+    transform: translateY(-3px);
+
+    color: white;
+
+    box-shadow:
+        0 12px 30px rgba(59, 130, 246, 0.38);
+}
+
+
+/* =====================================================
+   17. NEXUS AI CHATBOT
+===================================================== */
+
+#chat {
+    position: fixed;
+
+    right: 24px;
+    bottom: 92px;
+
+    width: min(390px, calc(100vw - 24px));
+    height: 480px;
+
+    display: flex;
+    flex-direction: column;
+
+    background: rgba(255, 255, 255, 0.96);
+
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+
+    border: 1px solid var(--bd);
+
+    border-radius: 18px;
+
+    box-shadow:
+        0 20px 60px rgba(15, 23, 42, 0.15);
+
+    z-index: 30;
+
+    opacity: 0;
+
+    transform: translateY(15px) scale(0.97);
+
+    pointer-events: none;
+
+    transition: 0.25s ease;
+}
+
+#chat.open {
+    opacity: 1;
+
+    transform: translateY(0) scale(1);
+
+    pointer-events: auto;
+}
+
+
+/* Chat header */
+
+.ch {
+    display: flex;
+    align-items: center;
+
+    gap: 9px;
+
+    padding: 14px;
+
+    border-bottom: 1px solid var(--bd);
+
+    font-family: Manrope, sans-serif;
+}
+
+.ai-avatar {
+    width: 34px;
+    height: 34px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 10px;
+
+    color: white;
+
+    background: linear-gradient(
+        135deg,
+        var(--blue),
+        var(--vio)
+    );
+}
+
+.ai-avatar svg {
+    width: 18px;
+}
+
+.chat-title {
+    flex: 1;
+}
+
+.chat-title b {
+    display: block;
+    font-size: 13px;
+}
+
+.chat-title small {
+    margin-top: 3px;
+}
+
+.ai-demo-label {
+    color: var(--warn);
+
+    background: #FEF3C7;
+
+    border-radius: 5px;
+
+    padding: 3px 6px;
+
+    font-size: 9px;
+    font-weight: 700;
+}
+
+.chat-clear {
+    padding: 5px 8px;
+
+    font-size: 11px;
+}
+
+
+/* Chat messages */
+
+#msgs {
+    flex: 1;
+
+    overflow-y: auto;
+
+    padding: 14px;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 9px;
+}
+
+.m {
+    padding: 10px 13px;
+
+    border-radius: 12px;
+
+    max-width: 85%;
+
+    background: #F1F5F9;
+
+    color: var(--tx);
+
+    line-height: 1.5;
+
+    overflow-wrap: anywhere;
+}
+
+.m.u {
+    align-self: flex-end;
+
+    background: #DBEAFE;
+
+    color: #1E40AF;
+}
+
+
+/* Suggested questions */
+
+#sugg {
+    display: flex;
+    flex-wrap: wrap;
+
+    gap: 6px;
+
+    padding: 0 12px 10px;
+}
+
+#sugg button {
+    font-size: 11px;
+    padding: 5px 9px;
+}
+
+
+/* Chat input */
+
+.ci {
+    display: flex;
+    gap: 7px;
+
+    padding: 12px;
+
+    border-top: 1px solid var(--bd);
+}
+
+.ci input {
+    flex: 1;
+    min-width: 0;
+}
+
+.ci button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: var(--blue);
+
+    color: white;
+
+    border-color: var(--blue);
+}
+
+.ci button:hover {
+    background: var(--blue-dark);
+    color: white;
+}
+
+.ci button svg {
+    width: 17px;
+}
+
+.chat-footer {
+    text-align: center;
+
+    padding: 0 10px 10px;
+
+    font-size: 10px;
+
+    color: var(--muted);
+}
+
+
+/* =====================================================
+   18. RESPONSIVE DESIGN
+===================================================== */
+
+@media (max-width: 1100px) {
+
+    .g4 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .search-box {
+        width: 190px;
+    }
+
+}
+
+
+@media (max-width: 900px) {
+
+    aside {
+        transform: translateX(-100%);
+    }
+
+    aside.open {
+        transform: translateX(0);
+    }
+
+    main {
+        margin-left: 0;
+    }
+
+    #burger {
+        display: flex;
+    }
+
+    .g2 {
+        grid-template-columns: 1fr;
+    }
+
+    #gsearch {
+        display: none;
+    }
+
+    .search-box {
+        display: none;
+    }
+
+    #view {
+        padding: 20px;
+    }
+
+}
+
+
+@media (max-width: 600px) {
+
+    header {
+        padding: 12px 14px;
+        gap: 8px;
+    }
+
+    .header-actions {
+        gap: 6px;
+    }
+
+    .g4 {
+        grid-template-columns: 1fr;
+    }
+
+    #view {
+        padding: 14px;
+        gap: 15px;
+    }
+
+    .card {
+        padding: 14px;
+    }
+
+    h1 {
+        font-size: 21px;
+    }
+
+    .tools {
+        flex-direction: column;
+    }
+
+    .tools input,
+    .tools select {
+        width: 100%;
+    }
+
+    .kv {
+        grid-template-columns: 105px 1fr;
+    }
+
+    #chat {
+        right: 12px;
+        bottom: 82px;
+        width: calc(100vw - 24px);
+        height: min(480px, 70vh);
+    }
+
+    #fab {
+        right: 16px;
+        bottom: 16px;
+    }
+
+    #drawer {
+        padding: 18px;
+    }
+
+}
+
+

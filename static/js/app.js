@@ -1971,6 +1971,8 @@ async function loadAutomationPlaybooks() {
     }
 }
 
+console.log("playbooks_count:",awsPlaybooks.length);
+
     function renderPage() {
 
         if (!view) {
@@ -2016,10 +2018,9 @@ async function loadAutomationPlaybooks() {
                 loadAwsOverview();
                 loadAwsHealthMetrics();
             }
-            if (currentPage === "automation") {
-            loadAutomationPlaybooks();
-            }
-
+            if (currentPage === "automation" || currentPage === "dashboard") {
+    loadAutomationPlaybooks();
+}
             attachPageEvents();
             refreshIcons();
 

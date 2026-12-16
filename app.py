@@ -6,7 +6,7 @@ from Servicenow.incident_poller import fetch_incidents
 from backend.collectors.prometheus import get_observability_data
 from backend.collectors.aws_services import get_aws_overview
 from backend.collectors.aws_services import get_ec2_health_metrics
-
+from backend.collectors.aws_services import list_s3_playbooks
 app= Flask(__name__)
 
 @app.route("/")
@@ -79,6 +79,10 @@ def fetch_ec2_health():
     status_code = 200 if result["success"] else 503
     return jsonify(result),status_code
 
+@app.route("/api/aws/playbooks", methods=["GET"])
+def aws_playbooks():
+    result = list_s3_playbooks()
+    return jsonify(result), 200 if result["success"] else 503
 
 
 if __name__=="__main__":

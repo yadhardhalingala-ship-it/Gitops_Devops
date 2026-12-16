@@ -1,5 +1,8 @@
 
 import boto3
+import os
+import hashlib
+from pathlib import Path
 
 from datetime import datetime, timedelta, timezone
 
@@ -16,6 +19,7 @@ S3_BUCKET = "aiops-nexus-storage"
 
 DYNAMODB_TABLE = "aiops-incident-storage-table"
 
+APPROVED_PLAYBOOKS = ["pod_restart.yaml","cpu.yaml","memory.yaml","OOM.yaml","crashloopback.yaml"]
 
 # ==========================================
 # 1. AWS RESOURCE OVERVIEW
@@ -336,6 +340,53 @@ def get_ec2_health_metrics():
 
     except (ClientError, BotoCoreError) as error:
 
+        return {
+            "success": False,
+            "error": str(error)
+        }
+    
+
+def list_s3_playbooks():
+    try:
+        s3 = boto3.client("s3", region_name=AWS_REGION)
+
+        response = s3.list_objects_v2(
+            Bucket=S3_BUCKET,
+            Prefix="playbooks/"
+        )
+
+        stored_files = {}
+        playbooks = []
+
+        for item in response.get("Contents", []):
+
+            filename = item["Key"].split("/")[-1]
+
+            stored_files[filename] = item
+
+        for name in APPROVED_PLAYBOOKS:
+
+            item = stored_files.get(name)
+
+            playbooks.append({
+                "name": name,
+                "description": name.replace(".yaml", "").replace("_", " "),
+                "stored": item is not None,
+                "size": item["Size"] if item else 0,
+                "last_modified": (
+                    item["LastModified"].isoformat()
+                    if item else None
+                )
+            })
+
+        return {
+            "success": True,
+            "total": len(playbooks),
+            "stored": sum(p["stored"] for p in playbooks),
+            "playbooks": playbooks
+        }
+
+    except (ClientError, BotoCoreError) as error:
         return {
             "success": False,
             "error": str(error)

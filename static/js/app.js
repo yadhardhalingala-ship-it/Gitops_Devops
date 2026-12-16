@@ -24,6 +24,9 @@
 
     let incidentTotal = 0;
     let openIncidentTotal = 0;
+    let awsPlaybooks = [];
+    let awsPlaybooksLoading = false;
+    let awsPlaybooksError = null;
     let incidentsLoading = false;
     let incidentsError = null;
     // Observability metrics state
@@ -869,7 +872,7 @@ function stopObservabilityAutoRefresh() {
                 ${kpi("Ready Nodes", readyNodes, "Cluster availability", "check-circle")}
                 ${kpi("Total Incidents", totalIncidents, "ServiceNow incident records", "clipboard-list")}
 
-                ${kpi("Automation Playbooks", playbooks.length, "Available examples", "workflow")}
+               ${kpi("Automation Playbooks", awsPlaybooks.length, "Stored in S3", "workflow")}
 
                 ${kpi("Active Alerts", alerts.filter(a =>
                     String(a[1]).toLowerCase() === "firing"
@@ -883,22 +886,6 @@ function stopObservabilityAutoRefresh() {
                 gap:18px;
                 margin-bottom:20px;
             ">
-
-                ${card(
-                    "Pod CPU Utilization",
-                    pods.some(p => p.cpu != null)
-                        ? `<canvas id="cpuChart" height="180"></canvas>`
-                        : `<p class="muted">Pod CPU metrics are not available yet.</p>`,
-                    "Live pod CPU metrics"
-                )}
-
-                ${card(
-                    "Pod Memory Utilization",
-                    pods.some(p => p.mem != null)
-                        ? `<canvas id="memoryChart" height="180"></canvas>`
-                        : `<p class="muted">Pod memory metrics are not available yet.</p>`,
-                    "Live pod memory metrics"
-                )}
 
             </div>
 
@@ -1321,33 +1308,96 @@ function incidentsPage() {
     // 10. AUTOMATION CENTER
     // =====================================================
 
-    function automationPage() {
+    
+function automationPage() {
 
-        const rows = playbooks.map(p => `
+    let rows = [];
+
+  if (awsPlaybooksLoading) {
+    rows = [
+        `
+        <tr>
+            <td colspan="5">Loading playbooks from Amazon S3...</td>
+        </tr>
+        `
+    ];
+}
+    else if (awsPlaybooksError) {
+        rows = [`
             <tr>
-                <td>${escapeHTML(p[0])}</td>
-                <td>${escapeHTML(p[1])}</td>
-                <td>${escapeHTML(p[2])}</td>
-                <td>${number(p[3])}</td>
-                <td>${number(p[5])}%</td>
+                <td colspan="5">
+                    Error: ${escapeHTML(awsPlaybooksError)}
+                </td>
             </tr>
-        `);
-
-        return `
-            <div class="page-title">
-                <div>
-                    <h2>Automation Center</h2>
-                    <p>Ansible playbook inventory and execution overview.</p>
-                </div>
-            </div>
-
-            ${card("Available Playbooks", table(
-                ["Playbook", "Description", "Type", "Runs", "Success Rate"],
-                rows
-            ))}
-        `;
+        `
+        ];
     }
 
+    else if (awsPlaybooks.length === 0) {
+        rows = [`
+            <tr>
+                <td colspan="5">No playbooks found in S3.</td>
+            </tr>
+        `
+        ];
+    }
+
+    else {
+        rows = awsPlaybooks.map(p => {
+    const size = Number(p.size || 0);
+
+    const status = !p.stored
+        ? "Not in S3"
+        : size === 0
+            ? "Empty file"
+            : "Stored in S3";
+
+    return `
+        <tr>
+            <td>${escapeHTML(p.name)}</td>
+            <td>${escapeHTML(p.description)}</td>
+            <td>${status}</td>
+            <td>${number(size)} bytes</td>
+            <td>${p.last_modified
+                ? escapeHTML(p.last_modified)
+                : "—"}</td>
+        </tr>
+    `;
+});
+         
+
+            
+    }
+
+    return `
+        <div class="page-title">
+
+            <div>
+                <h2>Automation Center</h2>
+
+                <p>
+                    Ansible playbooks retrieved from Amazon S3.
+                </p>
+            </div>
+
+            <button id="automation-refresh" type="button">
+                Refresh
+            </button>
+
+        </div>
+
+        ${card("Available Playbooks", table(
+            [
+                "Playbook",
+                "Description",
+                "S3 Status",
+                "Size",
+                "Last Modified"
+            ],
+            rows
+        ))}
+    `;
+}
 
 
 // =====================================================
@@ -1390,7 +1440,7 @@ function awsPage() {
             <div id="aws-dynamodb-card">
                 ${kpi("DynamoDB Tables", "—", "Loading...", "database")}
             </div>
-
+rows = awsPlaybooks.map(p =>
         </div>
 
 
@@ -1882,6 +1932,44 @@ function observabilityPage() {
     // =====================================================
     // 16. PAGE RENDERING
     // =====================================================
+async function loadAutomationPlaybooks() {
+    try {
+        console.log("Loading playbooks from S3...");
+
+        awsPlaybooksLoading = true;
+        awsPlaybooksError = null;
+
+        const response = await fetch("/api/aws/playbooks");
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Failed to load playbooks");
+        }
+
+        awsPlaybooks = data.playbooks || [];
+
+        console.log("S3 playbooks:", awsPlaybooks);
+
+    } catch (error) {
+        console.error("Playbook loading failed:", error);
+        awsPlaybooksError = error.message;
+
+    } finally {
+        awsPlaybooksLoading = false;
+
+        if (currentPage === "automation") {
+            view.innerHTML = automationPage();
+            attachPageEvents();
+            refreshIcons();
+        }
+        if (currentPage === "dashboard") {
+            view.innerHTML= dashboardPage();
+            attachPageEvents();
+            refreshIcons();
+        }
+        console.log("playbooks_count:",awsPlaybooks.length);
+    }
+}
 
     function renderPage() {
 
@@ -1927,6 +2015,9 @@ function observabilityPage() {
             if (currentPage === "aws") {
                 loadAwsOverview();
                 loadAwsHealthMetrics();
+            }
+            if (currentPage === "automation") {
+            loadAutomationPlaybooks();
             }
 
             attachPageEvents();
@@ -2087,6 +2178,14 @@ function showIncident(id) {
     // =====================================================
 
     function attachPageEvents() {
+
+        const automationRefresh = $("automation-refresh");
+
+        if (automationRefresh) {
+            automationRefresh.addEventListener("click", () => {
+                loadAutomationPlaybooks();
+            });
+        }
 
         const observabilityRefresh = $("obs-refresh");
         if (observabilityRefresh) {

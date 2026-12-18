@@ -1440,7 +1440,6 @@ function awsPage() {
             <div id="aws-dynamodb-card">
                 ${kpi("DynamoDB Tables", "—", "Loading...", "database")}
             </div>
-rows = awsPlaybooks.map(p =>
         </div>
 
 
@@ -2269,151 +2268,308 @@ function showIncident(id) {
     // 20. CHATBOT DEMO
     // =====================================================
 
-    function initializeChatbot() {
+   
+// =====================================================
+// NEXUS AI - FULL DASHBOARD CHATBOT
+// =====================================================
 
-        const fab = $("fab");
-        const chat = $("chat");
-        const send = $("csend");
-        const input = $("cin");
-        const messages = $("msgs");
-        const suggestions = $("sugg");
-        const clear = $("cclear");
+function initializeChatbot() {
 
-        if (!fab || !chat) return;
+    const fab = document.getElementById("fab");
+    const chat = document.getElementById("chat");
+    const send = document.getElementById("csend");
+    const input = document.getElementById("cin");
+    const messages = document.getElementById("msgs");
+    const suggestions = document.getElementById("sugg");
+    const clear = document.getElementById("cclear");
 
-        fab.addEventListener("click", () => {
-            chat.classList.toggle("open");
-        });
+    if (!fab || !chat || !send || !input || !messages) {
+        console.warn("Nexus AI chatbot elements are missing.");
+        return;
+    }
 
-        if (clear && messages) {
+    // Prevent duplicate event listeners
+    if (fab.dataset.initialized === "true") return;
+    fab.dataset.initialized = "true";
 
-            clear.addEventListener("click", () => {
+    // Conversation history
+    let conversationHistory = [];
 
-                messages.innerHTML = "";
+    // Chat state
+    let isLoading = false;
 
-                addMessage(
-                    "assistant",
-                    "Hello! I'm Nexus AI. Ask me about your infrastructure."
+    // =================================================
+    // OPEN / CLOSE CHAT
+    // =================================================
+
+    fab.addEventListener("click", () => {
+        chat.classList.toggle("open");
+    });
+
+    // =================================================
+    // ADD MESSAGE
+    // =================================================
+
+    function addMessage(role, text) {
+
+        const message = document.createElement("div");
+
+        message.className =
+            role === "user" ? "user-msg" : "ai-msg";
+
+        // Safe rendering: never inject model output as HTML
+        message.textContent = text;
+
+        messages.appendChild(message);
+
+        messages.scrollTop = messages.scrollHeight;
+
+        return message;
+    }
+
+    // =================================================
+    // LOADING INDICATOR
+    // =================================================
+
+    function showLoading() {
+
+        const loading = document.createElement("div");
+
+        loading.className = "ai-msg nexus-loading";
+        loading.textContent = "Nexus AI is analysing ...";
+
+        messages.appendChild(loading);
+
+        messages.scrollTop = messages.scrollHeight;
+
+        return loading;
+    }
+
+    // =================================================
+    // SEND MESSAGE TO FLASK BACKEND
+    // =================================================
+
+    async function sendMessage() {
+
+        if (isLoading) return;
+
+        const question = input.value.trim();
+
+        if (!question) return;
+
+        // Display user message
+        addMessage("user", question);
+
+        input.value = "";
+        input.focus();
+
+        isLoading = true;
+        send.disabled = true;
+
+        const loading = showLoading();
+
+        try {
+
+            const response = await fetch("/api/chatbot", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+
+                    message: question,
+
+                    history: conversationHistory
+
+                })
+
+            });
+
+            const data = await response.json();
+
+            loading.remove();
+
+            if (!response.ok || !data.success) {
+
+                throw new Error(
+                    data.error || "Unable to generate response."
                 );
 
-            });
-        }
-
-        function addMessage(role, text) {
-
-            if (!messages) return;
-
-            const message = document.createElement("div");
-
-            message.className =
-                role === "user" ? "user-msg" : "ai-msg";
-
-            message.textContent = text;
-
-            messages.appendChild(message);
-
-            messages.scrollTop = messages.scrollHeight;
-        }
-
-        function respond(question) {
-
-            const q = question.toLowerCase();
-
-            if (q.includes("pod")) {
-
-                if (!kubernetesLoaded) {
-                    return "Kubernetes data is currently unavailable. Check the Flask /api/kubernetes endpoint.";
-                }
-
-                return `The live cluster currently reports ${pods.length} pods, with ${
-                    pods.filter(p => p.st === "Running").length
-                } currently Running.`;
             }
 
-            if (q.includes("incident")) {
+            let answer = data.answer;
 
-                return `There are ${incidents.length} demo incidents, including ${
-                    incidents.filter(i =>
-                        !String(i.st).includes("Resolved")
-                    ).length
-                } unresolved incidents.`;
-            }
-
-            if (q.includes("node")) {
-
-                if (!kubernetesLoaded) {
-                    return "Kubernetes data is currently unavailable. Check the Flask /api/kubernetes endpoint.";
-                }
-
-                return `The live cluster currently reports ${nodes.length} nodes, with ${
-                    nodes.filter(n => n.st === "Ready").length
-                } Ready.`;
-            }
-
-            if (q.includes("aws")) {
-                return "AWS is not connected yet. We will integrate it using Boto3.";
-            }
-
-            return "I can currently answer basic questions using the available dashboard data. Gemini integration will be connected later.";
-        }
-
-        function sendMessage() {
-
-            if (!input || !input.value.trim()) return;
-
-            const question = input.value.trim();
-
-            addMessage("user", question);
-
-            input.value = "";
-
-            setTimeout(() => {
-                addMessage("assistant", respond(question));
-            }, 300);
-        }
-
-        if (send) {
-            send.addEventListener("click", sendMessage);
-        }
-
-        if (input) {
-
-            input.addEventListener("keydown", event => {
-
-                if (event.key === "Enter") {
-                    sendMessage();
-                }
-
-            });
-        }
-
-        if (suggestions) {
-
-            suggestions.innerHTML = `
-                <button data-question="How many pods are running?">Pod health</button>
-                <button data-question="Show incidents">Incidents</button>
-                <button data-question="How many nodes are ready?">Node health</button>
-            `;
-
-            suggestions.querySelectorAll("[data-question]").forEach(button => {
-
-                button.addEventListener("click", () => {
-
-                    if (!input) return;
-
-                    input.value = button.dataset.question;
-
-                    sendMessage();
-                });
-
-            });
-        }
-
-        addMessage(
-            "assistant",
-            "Hello! I'm Nexus AI. Ask me about your infrastructure."
-        );
+if (typeof answer !== "string") {
+    if (Array.isArray(answer)) {
+        answer = answer.map(item =>
+            typeof item === "string"
+                ? item
+                : item.text || JSON.stringify(item)
+        ).join("\n");
+    } else if (answer && typeof answer === "object") {
+        answer = answer.text || JSON.stringify(answer);
+    } else {
+        answer = "Nexus AI returned an empty response.";
     }
+}
+
+
+            // Display AI response
+            addMessage("assistant", answer);
+
+            // Store conversation for this browser session
+            conversationHistory.push(
+                { role: "user", content: question },
+                { role: "assistant", content: answer }
+            );
+
+            // Keep recent conversation context
+            conversationHistory = conversationHistory.slice(-20);
+
+        }
+
+        catch (error) {
+
+            loading.remove();
+
+            console.error("Nexus AI error:", error);
+
+            addMessage(
+                "assistant",
+                "I'm unable to connect to Nexus AI right now. Please check the Flask backend and /api/chatbot endpoint."
+            );
+
+        }
+
+        finally {
+
+            isLoading = false;
+            send.disabled = false;
+            input.focus();
+
+        }
+    }
+
+    // =================================================
+    // SEND BUTTON
+    // =================================================
+
+    send.addEventListener("click", sendMessage);
+
+    // =================================================
+    // ENTER KEY
+    // =================================================
+
+    input.addEventListener("keydown", event => {
+
+        if (event.key === "Enter" && !event.shiftKey) {
+
+            event.preventDefault();
+
+            sendMessage();
+
+        }
+
+    });
+
+    // =================================================
+    // CLEAR CONVERSATION
+    // =================================================
+
+    if (clear) {
+
+        clear.addEventListener("click", () => {
+
+            messages.innerHTML = "";
+
+            conversationHistory = [];
+
+            addMessage(
+                "assistant",
+                "Hello! I'm YCloud AI. Your new conversation has started. How can I help with your infrastructure?"
+            );
+
+        });
+
+    }
+
+    // =================================================
+    // DASHBOARD QUESTION SUGGESTIONS
+    // =================================================
+
+    if (suggestions) {
+
+        const questions = [
+
+            {
+                label: "Infrastructure Overview",
+                question: "Give me an overall infrastructure health report using all available dashboard services."
+            },
+
+            {
+                label: "Kubernetes Health",
+                question: "Analyse Kubernetes cluster health, nodes, pods and deployments."
+            },
+
+        ];
+
+        suggestions.innerHTML = "";
+
+        questions.forEach(item => {
+
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.textContent = item.label;
+
+            button.dataset.question = item.question;
+
+            button.addEventListener("click", () => {
+
+                input.value = item.question;
+
+                sendMessage();
+
+            });
+
+            suggestions.appendChild(button);
+
+        });
+
+    }
+
+    // =================================================
+    // WELCOME MESSAGE
+    // =================================================
+
+    addMessage(
+        "assistant",
+        "Hello! YCloud AI. How I Can Help You!",
+
+    console.log("Nexus AI chatbot initialized successfully.") );
+
+}
+
+// =====================================================
+// INITIALIZE CHATBOT
+// =====================================================
+
+if (document.readyState === "loading") {
+
+    document.addEventListener(
+        "DOMContentLoaded",
+        initializeChatbot
+    );
+
+} else {
+
+    initializeChatbot();
+
+}
+
 
     // =====================================================
     // 21. GLOBAL BUTTONS
